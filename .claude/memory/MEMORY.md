@@ -10,5 +10,5 @@
 - [Git push and deploy check](git-push-and-deploy-check.md) — Claude pushes if the ssh key is loaded, else Raquel runs ssh-add; check `git status -sb` before verifying a deploy
 - [Test prod config locally](test-prod-config-locally.md) — Host header trick against the Docker nginx; delete the security-private.php it creates; nonce breaks ETag
 - [Light page palette](light-page-palette.md) — the white /actuacions scheme (colours, bottom leopard fade) Raquel dropped for the dark one but wants kept for future inner pages
-- [Server kernel updates](server-kernel-updates.md) — prod installs kernels but never reboots; CVE-2026-98432 nft/MPTCP mitigation pending Ubuntu fix
+- [Server kernel updates](server-kernel-updates.md) — prod installs kernels but never reboots; kernel 5.15.0-204 and nginx 14.24 since 2026-11-20, old CVE mitigation still on
 - [Admin UI checks](admin-ui-check-by-raquel.md) — no admin login for Claude: verify by CLI/API, Raquel checks the screen as `topvoice`; Flex list column types only from top-level fields

@@ -119,6 +119,7 @@ HTML;
     {
         return [
             'onPluginsInitialized'           => ['onPluginsInitialized', 0],
+            'onPagesInitialized'             => ['onPagesInitialized', 0],
             PermissionsRegisterEvent::class => ['onRegisterPermissions', 0],
             'onFlexObjectBeforeSave'         => ['onFlexObjectBeforeSave', 0],
             'onFlexObjectAfterSave'          => ['onFlexObjectAfterSave', 0],
@@ -158,6 +159,59 @@ HTML;
 
             return preg_replace('~</head>~i', $inject . '</head>', $html, 1) ?? $html;
         });
+    }
+
+    /**
+     * /concerts.json: the upcoming concerts as JSON, for the Top Voice desk
+     * device (ESP32 on the Waveshare 1.54). Same rules as
+     * partials/concerts.html.twig: active (or legacy null) concerts from today
+     * on, a month-only one until its month is over, "Data per determinar"
+     * always upcoming and last. Public data only: what the home already shows.
+     */
+    public function onPagesInitialized(): void
+    {
+        // Grav splits the extension off: /concerts.json is path /concerts + json.
+        $uri = $this->grav['uri'];
+        if ($uri->path() !== '/concerts' || $uri->extension() !== 'json') {
+            return;
+        }
+
+        $flex = $this->grav['flex_objects'] ?? null;
+        $dir = $flex ? $flex->getDirectory('concerts') : null;
+        $today = date('Y-m-d');
+        $items = [];
+        foreach ($dir ? $dir->getCollection() : [] as $c) {
+            $active = $c->getProperty('active');
+            if ($active !== null && !$active) {
+                continue;
+            }
+            $tbd = (bool) $c->getProperty('date_tbd');
+            $date = trim((string) $c->getProperty('date'));
+            $monthOnly = !$tbd && (bool) $c->getProperty('month_only');
+            if (!$tbd && ($date === '' || ($monthOnly ? substr($date, 0, 7) < substr($today, 0, 7) : $date < $today))) {
+                continue;
+            }
+            $items[] = [
+                'date'       => $tbd ? null : $date,
+                'date_tbd'   => $tbd,
+                'month_only' => $monthOnly,
+                'hour'       => (string) $c->getProperty('hour') ?: null,
+                'venue'      => (string) $c->getProperty('venue'),
+                'place'      => (string) $c->getProperty('place') ?: null,
+                'context'    => (string) $c->getProperty('context') ?: null,
+                'context_es' => (string) $c->getProperty('context_es') ?: null,
+                'format'     => $c->getProperty('show_format') ? ((string) $c->getProperty('format') ?: null) : null,
+            ];
+        }
+        usort($items, static fn ($a, $b) => strcmp($a['date'] ?? '9999-99-99', $b['date'] ?? '9999-99-99'));
+
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: public, max-age=300');
+        echo json_encode([
+            'today'    => $today,
+            'concerts' => $items,
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
     }
 
     /**

@@ -206,6 +206,39 @@ páginas, configuración y cuentas, y desde una no se ve la otra.
   git). Por defecto está vacío: sin ID no se cargan GTM ni el banner, y así
   debe quedar en local. El vídeo usa youtube-nocookie.
 
+## Aparato de sobremesa (topvoice-deck) y «Missatges»
+
+Una placa ESP32 con pantalla (proyecto `~/esp32-projects/topvoice-deck`) lee
+de la web; todo lo sirve `topvoice-hooks`.
+
+- `GET /concerts.json`: los próximos conciertos, públicos (lo mismo que la
+  home, con el mismo filtro que `partials/concerts.html.twig`). Sin clave.
+- **«Missatges»** (directorio Flex `missatges`,
+  `user/blueprints/flex-objects/missatges.yaml`): cada envío del formulario
+  `contacte` se guarda en el admin, como Flamingo en WordPress. Lo hace
+  `onFormProcessed` en el paso `email` (después del captcha y antes de mandar
+  el correo: si el correo falla, el mensaje queda). `FolderStorage`, una
+  carpeta por mensaje en `user/data/flex-objects/missatges/` (no va en git).
+  Campos: `read` («Llegit», lo único editable), `date` (hora de Madrid: Grav
+  no tiene zona horaria y PHP la cambia según el servidor), `ts`, `name`,
+  `email`, `message`, `lang`.
+- `GET /missatges.json` con `Authorization: Bearer <clave>`: los no leídos
+  (cuántos y los 5 más nuevos, solo `ts`, `date` y `name`). La clave es
+  `deck_token` de `topvoice-hooks`, fuera de git; sin ella configurada la URL
+  da 404, con una clave mala 401. Nunca se pone en
+  `user/plugins/topvoice-hooks/topvoice-hooks.yaml` (ese sí va en git).
+- **Probar sin el formulario** (mandaría un correo real): crear el objeto
+  desde un script PHP de CLI que arranque Grav, o llamar a
+  `onFormProcessed` del plugin con un formulario simulado, nunca disparar el
+  evento global (el plugin Email también lo escucha).
+- **En cada servidor** (no va en git), a mano:
+  - Registrar `blueprints://flex-objects/missatges.yaml` en la configuración
+    de Flex Objects.
+  - `deck_token: <clave>` en la configuración de `topvoice-hooks` (en
+    producción, `user/env/www.topvoicetgn.com/config/plugins/topvoice-hooks.yaml`).
+    Generarla con `openssl rand -hex 24`.
+  - Dar al grupo `autor` `admin.missatges` si la clienta debe verlos.
+
 ## Actuacions (`/actuacions`)
 
 Página de conciertos pasados: filtro por formato y, por actuación, fecha,

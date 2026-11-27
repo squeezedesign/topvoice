@@ -120,6 +120,8 @@ HTML;
         return [
             'onPluginsInitialized'           => ['onPluginsInitialized', 0],
             'onPagesInitialized'             => ['onPagesInitialized', 0],
+            // Before the Email plugin (0): the message is kept even if mail fails.
+            'onFormProcessed'                => ['onFormProcessed', 10],
             PermissionsRegisterEvent::class => ['onRegisterPermissions', 0],
             'onFlexObjectBeforeSave'         => ['onFlexObjectBeforeSave', 0],
             'onFlexObjectAfterSave'          => ['onFlexObjectAfterSave', 0],
@@ -172,7 +174,13 @@ HTML;
     {
         // Grav splits the extension off: /concerts.json is path /concerts + json.
         $uri = $this->grav['uri'];
-        if ($uri->path() !== '/concerts' || $uri->extension() !== 'json') {
+        if ($uri->extension() !== 'json') {
+            return;
+        }
+        if ($uri->path() === '/missatges') {
+            $this->serveMessages();
+        }
+        if ($uri->path() !== '/concerts') {
             return;
         }
 
@@ -210,6 +218,84 @@ HTML;
         echo json_encode([
             'today'    => $today,
             'concerts' => $items,
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
+    /**
+     * Keep every contact form submission in the `missatges` Flex directory
+     * (the admin's «Missatges»), like Flamingo in WordPress. Runs on the
+     * `email` step, which only comes after the captcha step has passed.
+     */
+    public function onFormProcessed($event): void
+    {
+        $form = $event['form'];
+        if (($event['action'] ?? null) !== 'email' || $form->getName() !== 'contacte') {
+            return;
+        }
+        $flex = $this->grav['flex_objects'] ?? null;
+        $dir = $flex ? $flex->getDirectory('missatges') : null;
+        if (!$dir) {
+            $this->grav['log']->warning('topvoice-hooks: the missatges Flex directory is not enabled; contact message not stored');
+            return;
+        }
+        try {
+            $dir->createObject([
+                'read'    => false,
+                // Grav has no timezone set: PHP's default differs per server.
+                'date'    => (new \DateTime('now', new \DateTimeZone('Europe/Madrid')))->format('Y-m-d H:i'),
+                'ts'      => time(),
+                'name'    => trim((string) $form->value('nombre')),
+                'email'   => trim((string) $form->value('email')),
+                'message' => trim((string) $form->value('mensaje')),
+                'lang'    => (string) $this->grav['language']->getLanguage(),
+            ], '')->save();
+        } catch (\Throwable $e) {
+            // Never block the email because of this.
+            $this->grav['log']->error('topvoice-hooks: could not store contact message: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * /missatges.json: unread contact messages for the Top Voice desk device.
+     * Needs `Authorization: Bearer <deck_token>` (plugins.topvoice-hooks.deck_token,
+     * kept out of git); without a token configured the URL does not exist.
+     * Only the name and time go out: the rest stays in the admin and the email.
+     */
+    private function serveMessages(): void
+    {
+        $token = (string) $this->config->get('plugins.topvoice-hooks.deck_token', '');
+        $auth = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+        header('Cache-Control: no-store');
+        if ($token === '') {
+            http_response_code(404);
+            exit;
+        }
+        if (!hash_equals('Bearer ' . $token, $auth)) {
+            http_response_code(401);
+            exit;
+        }
+
+        $flex = $this->grav['flex_objects'] ?? null;
+        $dir = $flex ? $flex->getDirectory('missatges') : null;
+        $unread = [];
+        foreach ($dir ? $dir->getCollection() : [] as $m) {
+            if ($m->getProperty('read')) {
+                continue;
+            }
+            $unread[] = [
+                'ts'   => (int) $m->getProperty('ts'),
+                'date' => (string) $m->getProperty('date'),
+                'name' => (string) $m->getProperty('name'),
+            ];
+        }
+        usort($unread, static fn ($a, $b) => $b['ts'] <=> $a['ts']);
+
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'now'      => time(),
+            'unread'   => count($unread),
+            'messages' => array_slice($unread, 0, 5),
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         exit;
     }

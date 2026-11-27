@@ -1,0 +1,119 @@
+title: Missatges
+description: Missatges rebuts pel formulari de contacte de la home (com Flamingo a WordPress)
+
+# topvoice-hooks saves every contact form submission here once the captcha
+# passes, before the email goes out: if the mail fails, the message is still
+# kept. Folder storage, one folder per message, so two submissions at the same
+# time cannot overwrite each other (a single JSON file is rewritten whole).
+# The Top Voice desk device reads the unread count from /missatges.json.
+config:
+  admin:
+    router:
+      path: '/missatges'
+    menu:
+      list:
+        route: '/missatges'
+        title: Missatges
+        icon: fa-envelope
+        authorize: ['admin.super', 'admin.login']
+        priority: 7
+    template: default
+    permissions:
+      admin.missatges:
+        type: crudpl
+        label: Missatges
+    list:
+      title: name
+      fields:
+        # The list header reads field.label, so it is set per column
+        read:
+          title: Llegit
+          field:
+            label: Llegit
+        date:
+          title: Data
+          field:
+            label: Data
+        name:
+          link: edit
+          title: Nom
+          field:
+            label: Nom
+        email:
+          title: Correu
+          field:
+            label: Correu
+      options:
+        per_page: 50
+        order:
+          by: date
+          dir: desc
+    edit:
+      title:
+        # Admin Next only fills {{ object.x }} and {{ object.x ?? 'y' }}, no Twig tags
+        template: "{{ object.date }} — {{ object.name }}"
+    preview:
+      enabled: false
+    export:
+      enabled: false
+
+  site:
+    templates:
+      collection:
+        paths:
+          - 'flex/{TYPE}/collection/{LAYOUT}{EXT}'
+      object:
+        paths:
+          - 'flex/{TYPE}/object/{LAYOUT}{EXT}'
+      defaults:
+        type: missatges
+        layout: default
+
+  data:
+    object: 'Grav\Common\Flex\Types\Generic\GenericObject'
+    collection: 'Grav\Common\Flex\Types\Generic\GenericCollection'
+    index: 'Grav\Common\Flex\Types\Generic\GenericIndex'
+    storage:
+      class: 'Grav\Framework\Flex\Storage\FolderStorage'
+      options:
+        formatter:
+          class: 'Grav\Framework\File\Formatter\JsonFormatter'
+        folder: user-data://flex-objects/missatges
+
+form:
+  validation: loose
+
+  fields:
+    read:
+      type: toggle
+      label: Llegit
+      help: "Els no llegits són els que compta l'aparell de Top Voice."
+      highlight: 1
+      default: 0
+      options:
+        1: PLUGIN_ADMIN.YES
+        0: PLUGIN_ADMIN.NO
+      validate:
+        type: bool
+    # The rest is what the visitor sent: shown for reference, not to edit.
+    date:
+      type: text
+      label: Data
+      readonly: true
+    name:
+      type: text
+      label: Nom
+      readonly: true
+    email:
+      type: email
+      label: Correu
+      readonly: true
+    message:
+      type: textarea
+      label: Missatge
+      rows: 10
+      readonly: true
+    lang:
+      type: text
+      label: Idioma del web
+      readonly: true
